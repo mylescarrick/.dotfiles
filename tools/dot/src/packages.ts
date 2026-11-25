@@ -145,13 +145,15 @@ export async function reconcilePackages(options: PackageOptions): Promise<string
   const env = homebrewEnvironment(options.env);
   if (await checkPackages(options, bundle, env)) return "Packages already current\n";
 
+  // Homebrew needs the terminal: its errors must reach the user, and cask installs can prompt for sudo.
   const install = await options.processes.run({
     argv: ["brew", "bundle", "install", "--no-upgrade", "--file", bundle],
     cwd: options.checkoutRoot,
     env,
+    output: "inherit",
   });
   if (install.exitCode !== 0) {
-    throw new Error("failed to install declared Brewfile packages");
+    throw new Error("failed to install declared Brewfile packages; see Homebrew's output above");
   }
   return "Declared packages installed\n";
 }

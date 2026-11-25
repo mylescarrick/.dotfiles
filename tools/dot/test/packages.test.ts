@@ -65,6 +65,8 @@ describe("package reconciliation", () => {
       ["brew", "bundle", "install", "--no-upgrade", "--file", join(checkout, "packages/bundle")],
     ]);
     expect(processes.requests.flatMap((request) => request.argv)).not.toContain("upgrade");
+    // Homebrew's errors and sudo prompts must reach the user's terminal.
+    expect(processes.requests[1]?.output).toBe("inherit");
   });
 
   test("fails before Homebrew when the Brewfile is absent", async () => {

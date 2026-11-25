@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Prepares an Amp orb: pinned Bun plus dependencies for lint, tools/dot, and the Pi workspace.
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_root"
+
+step() {
+	local label="$1"
+	shift
+	local start=$SECONDS
+	echo "==> $label"
+	"$@"
+	echo "    $label took $((SECONDS - start))s"
+}
+
+# Bun version pinned by the packageManager field in package.json.
+bun_version="$(sed -n 's/.*"packageManager": *"bun@\([^"]*\)".*/\1/p' package.json)"
+bun_home="$HOME/.bun"
+
+install_bun() {
+	if [[ "$("$bun_home/bin/bun" --version 2>/dev/null || true)" == "$bun_version" ]]; then
+		echo "    bun $bun_version already installed"
+		return
+	fi
+	curl -fsSL https://bun.sh/install | BUN_INSTALL="$bun_home" bash -s "bun-v$bun_version" >/dev/null
+}
+step "Install bun $bun_version" install_bun
+
+profile_marker="# dotfiles: pinned bun"
+if ! grep -Fqx "$profile_marker" "$HOME/.bash_profile" 2>/dev/null; then
+	cat >>"$HOME/.bash_profile" <<EOF
+
+$profile_marker
+export BUN_INSTALL="$bun_home"
+case ":\$PATH:" in *":$bun_home/bin:"*) ;; *) export PATH="$bun_home/bin:\$PATH" ;; esac
+EOF
+fi
+export PATH="$bun_home/bin:$PATH"
+
+step "Install root tooling (ultracite/biome)" bun install --frozen-lockfile
+step "Install tools/dot dependencies" bun install --frozen-lockfile --cwd tools/dot
+# home/.pi/bun.lock is gitignored by design, so this install cannot be frozen.
+step "Install home/.pi workspace dependencies" bun install --cwd home/.pi
